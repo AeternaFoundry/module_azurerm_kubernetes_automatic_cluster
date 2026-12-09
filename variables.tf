@@ -30,6 +30,11 @@ Optional:
         - internal_ingress_gateway_enabled (optional)
         - proxy_redirect_mechanism (optional)
         - revisions (required)
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
+        - update (optional)
     - web_app_routing_ingress (block):
         - default_nginx_controller (optional)
         - dns_zone_ids (optional)
@@ -70,11 +75,138 @@ EOT
       proxy_redirect_mechanism         = optional(string)
       revisions                        = list(string)
     }))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+      update = optional(string)
+    }))
     web_app_routing_ingress = optional(object({
       default_nginx_controller = optional(string)
       dns_zone_ids             = optional(list(string))
       istio_enabled            = optional(bool)
     }))
   }))
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        can(regex("^[a-zA-Z0-9]$|^[a-zA-Z0-9][-_a-zA-Z0-9]{0,61}[a-zA-Z0-9]$", v.name))
+      )
+    ])
+    error_message = "name must start and end with a letter or number, and can only contain letters, numbers, hyphens, and underscores, and be between 1 and 63 characters in length"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        length(v.resource_group_name) <= 90
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) > 90]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        !endswith(v.resource_group_name, ".")
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must not end with \".\"]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        length(v.resource_group_name) != 0
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) == 0]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        can(regex("^[-\\w._()]+$", v.resource_group_name))
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must match ^[-\\w._()]+$]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        contains(["UserAssigned", "SystemAssigned"], v.identity.type)
+      )
+    ])
+    error_message = "must be one of: UserAssigned, SystemAssigned"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        v.api_server_access == null || (v.api_server_access.authorized_ip_ranges == null || (alltrue([for x in v.api_server_access.authorized_ip_ranges : can(regex("^([0-9]{1,3}\\.){3}[0-9]{1,3}(/([0-9]|[1-2][0-9]|3[0-2]))?$", x))])))
+      )
+    ])
+    error_message = "must start with IPV4 address and/or slash, number of bits (0-32) as prefix. Example: 127.0.0.1/8"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        v.service_mesh == null || (v.service_mesh.proxy_redirect_mechanism == null || (contains(["CNIChaining", "InitContainers"], v.service_mesh.proxy_redirect_mechanism)))
+      )
+    ])
+    error_message = "must be one of: CNIChaining, InitContainers"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        v.service_mesh == null || (v.service_mesh.certificate_authority == null || (length(v.service_mesh.certificate_authority.root_certificate_object_name) > 0))
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        v.service_mesh == null || (v.service_mesh.certificate_authority == null || (length(v.service_mesh.certificate_authority.certificate_chain_object_name) > 0))
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        v.service_mesh == null || (v.service_mesh.certificate_authority == null || (length(v.service_mesh.certificate_authority.certificate_object_name) > 0))
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        v.service_mesh == null || (v.service_mesh.certificate_authority == null || (length(v.service_mesh.certificate_authority.key_object_name) > 0))
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        v.service_mesh == null || (alltrue([for x in v.service_mesh.revisions : anytrue([for p in ["asm-"] : startswith(x, p)])]))
+      )
+    ])
+    error_message = "must start with one of the allowed prefixes"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        v.web_app_routing_ingress == null || (v.web_app_routing_ingress.default_nginx_controller == null || (contains(["AnnotationControlled", "Internal", "External"], v.web_app_routing_ingress.default_nginx_controller)))
+      )
+    ])
+    error_message = "must be one of: AnnotationControlled, Internal, External"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        v.tags == null || (length(v.tags) <= 50)
+      )
+    ])
+    error_message = "[from tags.Validate: invalid when len(value) > 50]"
+  }
+  # Note: 16 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 

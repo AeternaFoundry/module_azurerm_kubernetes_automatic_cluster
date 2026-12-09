@@ -55,6 +55,16 @@ resource "azurerm_kubernetes_automatic_cluster" "kubernetes_automatic_clusters" 
     }
   }
 
+  dynamic "timeouts" {
+    for_each = each.value.timeouts != null ? [each.value.timeouts] : []
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
+    }
+  }
+
   dynamic "web_app_routing_ingress" {
     for_each = each.value.web_app_routing_ingress != null ? [each.value.web_app_routing_ingress] : []
     content {
