@@ -130,10 +130,26 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.kubernetes_automatic_clusters : (
+        length(trimspace(v.location)) > 0
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
         contains(["UserAssigned", "SystemAssigned"], v.identity.type)
       )
     ])
-    error_message = "must be one of: UserAssigned, SystemAssigned"
+    error_message = "must be one of: \"UserAssigned\", \"SystemAssigned\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        v.identity.identity_ids == null || (alltrue([for x in v.identity.identity_ids : can(regex("^(/[^/]+/[^/]+)+$", x))]))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -146,10 +162,42 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.kubernetes_automatic_clusters : (
+        v.api_server_access == null || (v.api_server_access.subnet_id == null || (can(regex("^(/[^/]+/[^/]+)+$", v.api_server_access.subnet_id))))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        v.hosted_system == null || (can(regex("^(/[^/]+/[^/]+)+$", v.hosted_system.node_subnet_id)))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        v.hosted_system == null || (can(regex("^(/[^/]+/[^/]+)+$", v.hosted_system.system_node_subnet_id)))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
+        v.private_cluster == null || (v.private_cluster.private_dns_zone_id == null || ((can(regex("^(/[^/]+/[^/]+)+$", v.private_cluster.private_dns_zone_id))) || (contains(["System", "None"], v.private_cluster.private_dns_zone_id))))
+      )
+    ])
+    error_message = "any of: must be a valid Azure resource ID; must be one of: \"System\", \"None\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
         v.service_mesh == null || (v.service_mesh.proxy_redirect_mechanism == null || (contains(["CNIChaining", "InitContainers"], v.service_mesh.proxy_redirect_mechanism)))
       )
     ])
-    error_message = "must be one of: CNIChaining, InitContainers"
+    error_message = "must be one of: \"CNIChaining\", \"InitContainers\""
   }
   validation {
     condition = alltrue([
@@ -194,10 +242,18 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.kubernetes_automatic_clusters : (
+        v.web_app_routing_ingress == null || (v.web_app_routing_ingress.dns_zone_ids == null || (alltrue([for x in v.web_app_routing_ingress.dns_zone_ids : (can(regex("^(/[^/]+/[^/]+)+$", x))) || (can(regex("^(/[^/]+/[^/]+)+$", x)))])))
+      )
+    ])
+    error_message = "any of: must be a valid Azure resource ID; must be a valid Azure resource ID"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.kubernetes_automatic_clusters : (
         v.web_app_routing_ingress == null || (v.web_app_routing_ingress.default_nginx_controller == null || (contains(["AnnotationControlled", "Internal", "External"], v.web_app_routing_ingress.default_nginx_controller)))
       )
     ])
-    error_message = "must be one of: AnnotationControlled, Internal, External"
+    error_message = "must be one of: \"AnnotationControlled\", \"Internal\", \"External\""
   }
   validation {
     condition = alltrue([
@@ -207,6 +263,6 @@ EOT
     ])
     error_message = "[from tags.Validate: invalid when len(value) > 50]"
   }
-  # Note: 16 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  # Note: 5 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
